@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>酪農学園大学 生き物探し マップ</title>
+  <meta name="description" content="酪農学園大学キャンパスで iNaturalist に記録された生き物の観測マップ">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div id="map" aria-label="観測地点の地図"></div>
+
+  <section id="panel-filter" class="panel panel-left">
+    <button class="panel-toggle" type="button" aria-expanded="true">☰ 絞り込み・件数</button>
+    <div class="panel-body"></div>
+  </section>
+
+  <section id="panel-species" class="panel panel-right">
+    <button class="panel-toggle" type="button" aria-expanded="true">種一覧</button>
+    <div class="panel-body"></div>
+  </section>
+
+  <div id="legend" class="legend" aria-label="凡例"></div>
+  <button id="btn-charts" class="float-btn" type="button">📊 グラフ / 表</button>
+
+  <dialog id="charts">
+    <div class="dialog-head">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="pie" aria-selected="true">パイチャート</button>
+        <button type="button" role="tab" data-tab="table" aria-selected="false">表</button>
+      </div>
+      <button type="button" class="close" aria-label="閉じる">✕</button>
+    </div>
+    <div class="tab-pane" data-pane="pie"><canvas id="pie"></canvas></div>
+    <div class="tab-pane" data-pane="table" hidden><div class="table-wrap"></div></div>
+  </dialog>
+
+  <div id="loading" class="loading">読み込み中…</div>
+</body>
+</html>
