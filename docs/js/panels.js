@@ -49,7 +49,7 @@ export function renderFilterPanel(el, state, visible, onChange) {
       <p>酪農学園大学のキャンパスで見つかった生き物の記録を、地図で見られるページです。記録は市民科学プラットフォーム iNaturalist に投稿されたもので、毎日自動で更新されます。</p>
       <p><a href="${PROJECT_URL}" target="_blank" rel="noopener">iNaturalist のプロジェクトページ</a>から、どなたでも観察記録を投稿して参加できます。</p>
       <p>2025年度の調査の一部は Survey123 で記録しており、このページには含まれていません。</p>
-      <p>クレジット: 観測・写真は iNaturalist の各観測者（写真ごとに表示しているライセンスに従います）／アイコンは <a href="icons/CREDITS.md" target="_blank" rel="noopener">PhyloPic の各作者</a>／背景地図は地理院タイル／<a href="https://github.com/ShukiSAKAI/rakuno-ikimono-map" target="_blank" rel="noopener">ソースコード</a>（MIT License）</p>
+      <p>クレジット: 観測・写真は iNaturalist の各観測者（写真ごとに表示しているライセンスに従います）／アイコンは <a href="https://github.com/ShukiSAKAI/rakuno-ikimono-map/blob/main/docs/icons/CREDITS.md" target="_blank" rel="noopener">PhyloPic の各作者</a>／背景地図は地理院タイル／<a href="https://github.com/ShukiSAKAI/rakuno-ikimono-map" target="_blank" rel="noopener">ソースコード</a>（MIT License）</p>
     </details>
     <div class="cards">
       <div class="card total"><div class="label">表示中</div><div class="num">${visible.length.toLocaleString()}</div></div>

@@ -296,7 +296,7 @@ test("popup: クレジットとぼかし", () => { const m = popupModel({photo_u
 
 ### Task 8: GitHub に公開（利用者の操作を含む）
 
-- [ ] **Step 1: 公開前チェック** — `git ls-files` に exe・csv・dbf・`.superpowers` がない／`git grep -n -i -E "client_id|XVbjZ0|c9fd746c|user_name"` がコード・データに出ない（README の説明文中の語は可）。
+- [ ] **Step 1: 公開前チェック** — `git ls-files` に exe・csv・dbf・`.superpowers` がない／旧フォルダのスクリプトにある AGOL の client_id と item ID の値で `git grep` して 0 件、`git grep -n user_name docs/data` も 0 件 がコード・データに出ない（README の説明文中の語は可）。
 - [ ] **Step 2: 利用者が GitHub で空の public リポジトリ `rakuno-ikimono-map` を作成**（README なし）。手順を案内する。
 - [ ] **Step 3: push** — `git remote add origin https://github.com/ShukiSAKAI/rakuno-ikimono-map.git && git push -u origin main`（認証は利用者のブラウザで）。
 - [ ] **Step 4: 利用者が Pages を有効化**（Settings → Pages → Deploy from a branch → main / /docs）。

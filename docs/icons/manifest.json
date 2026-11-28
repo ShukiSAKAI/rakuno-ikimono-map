@@ -1,1 +1,10 @@
-{}
+{
+  "Aves": "aves.png",
+  "Insecta": "insecta.png",
+  "Gastropoda": "gastropoda.png",
+  "Mammalia": "mammalia.png",
+  "Magnoliopsida": "magnoliopsida.png",
+  "Liliopsida": "liliopsida.png",
+  "Polypodiopsida": "polypodiopsida.png",
+  "Pinopsida": "pinopsida.png"
+}
