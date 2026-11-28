@@ -89,3 +89,42 @@ def test_main_does_not_overwrite_on_fetch_error(tmp_path, monkeypatch):
     with pytest.raises(requests.HTTPError):
         main(tmp_path)
     assert (tmp_path / "observations.geojson").read_text(encoding="utf-8") == "OLD"
+
+
+class TruncatedSession(FakeSession):
+    """total=203 と言いながら 2 ページ目を空で返す。"""
+
+    def get(self, url, params=None, timeout=None):
+        if url.endswith("/observations") and params["page"] == 2:
+            return FakeResponse({"total_results": self.total, "results": []})
+        return super().get(url, params, timeout)
+
+
+def test_fetch_observations_raises_when_truncated():
+    with pytest.raises(RuntimeError):
+        fetch_observations("p", TruncatedSession())
+
+
+def test_main_refuses_empty_result(tmp_path, monkeypatch):
+    (tmp_path / "observations.geojson").write_text("OLD", encoding="utf-8")
+    monkeypatch.setattr(fetch_inat, "SESSION_FACTORY", lambda: FakeSession(total=0))
+    with pytest.raises(RuntimeError):
+        main(tmp_path)
+    assert (tmp_path / "observations.geojson").read_text(encoding="utf-8") == "OLD"
+
+
+def test_main_refuses_sharp_drop(tmp_path, monkeypatch):
+    monkeypatch.setattr(fetch_inat, "SESSION_FACTORY", lambda: FakeSession(total=100))
+    main(tmp_path)
+    before = (tmp_path / "observations.geojson").read_text(encoding="utf-8")
+    monkeypatch.setattr(fetch_inat, "SESSION_FACTORY", lambda: FakeSession(total=50))
+    with pytest.raises(RuntimeError):
+        main(tmp_path)
+    assert (tmp_path / "observations.geojson").read_text(encoding="utf-8") == before
+
+
+def test_main_allows_small_drop(tmp_path, monkeypatch):
+    monkeypatch.setattr(fetch_inat, "SESSION_FACTORY", lambda: FakeSession(total=100))
+    main(tmp_path)
+    monkeypatch.setattr(fetch_inat, "SESSION_FACTORY", lambda: FakeSession(total=95))
+    assert main(tmp_path) == 0

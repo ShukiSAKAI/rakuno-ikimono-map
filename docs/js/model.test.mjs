@@ -92,3 +92,12 @@ test("popup: cc0 と和名なし", () => {
   assert.equal(m.photo.credit, "写真: x (CC0)");
   assert.equal(m.title, "Foo bar");
 });
+
+test("選択中の値は候補から消えても残る（件数 0）", () => {
+  const opts = optionsFor([bird({ observed_on: "2026-04-01" }), dragonfly({ observed_on: "2025-09-01" })], "class",
+    { ...EMPTY, class: "Insecta", dateFrom: "2026-01-01" });
+  const ins = opts.find((o) => o.value === "Insecta");
+  assert.ok(ins, "Insecta が候補に残る");
+  assert.equal(ins.count, 0);
+  assert.equal(ins.label, "昆虫綱");
+});

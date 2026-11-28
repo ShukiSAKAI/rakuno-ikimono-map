@@ -8,11 +8,11 @@
 
 **Tech Stack:** Python 3.11 + requests（pytest は開発時のみ）、MapLibre GL JS 5.x、Chart.js 4.x、国土地理院タイル（淡色地図）、GitHub Actions、GitHub Pages、Node 22（`node --test` でテスト）。
 
-**Spec:** `c:\Users\ssaka\Dev\iNaturalist_to_ArcGIS\docs\superpowers\specs\2026-11-28-inat-public-map-design.md`
+**Spec:** `design/specs/2026-11-28-inat-public-map-design.md`
 
 ## Global Constraints
 
-- 新リポジトリの場所: `c:\Users\ssaka\Dev\rakuno-ikimono-map`（既存フォルダ `iNaturalist_to_ArcGIS` は変更しない。spec と plan を新リポジトリの `docs/superpowers/` にコピーする）
+- 新リポジトリの場所: このリポジトリ（rakuno-ikimono-map）（既存フォルダ `iNaturalist_to_ArcGIS` は変更しない。spec と plan を新リポジトリの `design/` にコピーする）
 - GitHub: `ShukiSAKAI/rakuno-ikimono-map`、**public**。Pages は main ブランチの `/docs` から配信。公開 URL: `https://shukisakai.github.io/rakuno-ikimono-map/`
 - iNaturalist プロジェクト: `biodiversity-of-rakuno-gakuen-university-hokkaido-japan`、`locale=ja`
 - API マナー: ページ間 0.2 秒待機、`per_page=200`、分類は 30 件ずつ `/v1/taxa/{ids}`、User-Agent は `rakuno-ikimono-map (+https://github.com/ShukiSAKAI/rakuno-ikimono-map)`
@@ -71,7 +71,7 @@ rakuno-ikimono-map/
 
 **Files:**
 - Create: `.gitignore`, `requirements.txt`, `requirements-dev.txt`, `fetch/__init__.py`, `fetch/transform.py`, `tests/fixtures.py`, `tests/test_transform.py`
-- Copy: spec と本 plan を `docs/superpowers/specs/`・`docs/superpowers/plans/` へ
+- Copy: spec と本 plan を `design/specs/`・`design/plans/` へ
 
 **Interfaces:**
 - Produces（`fetch/transform.py`）:
@@ -86,7 +86,7 @@ rakuno-ikimono-map/
 - [ ] **Step 1: リポジトリ初期化**
 
 ```bash
-mkdir /c/Users/ssaka/Dev/rakuno-ikimono-map && cd /c/Users/ssaka/Dev/rakuno-ikimono-map && git init -b main
+mkdir ../rakuno-ikimono-map && cd ../rakuno-ikimono-map && git init -b main
 python -m venv .venv && .venv/Scripts/python -m pip install requests pytest
 ```
 `.gitignore`: `.venv/`, `__pycache__/`, `.pytest_cache/`, `.superpowers/`, `*.exe`, `*.dbf`, `*.csv`

@@ -47,8 +47,10 @@ def fetch_observations(project_id, session):
         results.extend(batch)
         total = data.get("total_results") or 0
         print(f"page={page} fetched={len(batch)} so_far={len(results)} total={total}")
-        if not batch or len(results) >= total:
+        if len(results) >= total:
             return results
+        if not batch:
+            raise RuntimeError(f"取得が途中で途切れました: {len(results)} / {total} 件")
         page += 1
         time.sleep(SLEEP_SEC)
 
@@ -82,12 +84,30 @@ def write_if_changed(path, data):
     return True
 
 
+MAX_DROP_RATIO = 0.2
+
+
+def _check_not_suspicious(path, new_count):
+    """0 件や前回から 2 割超の減少は API 側の異常とみなし、公開データを上書きしない。"""
+    if new_count == 0:
+        raise RuntimeError("取得結果が 0 件でした。プロジェクト名や iNaturalist 側の状態を確認してください。")
+    if not path.exists():
+        return
+    try:
+        old_count = len(json.loads(path.read_text(encoding="utf-8")).get("features", []))
+    except (ValueError, AttributeError):
+        return
+    if old_count and new_count < old_count * (1 - MAX_DROP_RATIO):
+        raise RuntimeError(f"件数が {old_count} → {new_count} と大きく減りました。意図した削除なら docs/data を手動で更新してください。")
+
+
 def main(out_dir=Path("docs/data")):
     out_dir = Path(out_dir)
     session = SESSION_FACTORY()
     observations = fetch_observations(PROJECT_ID, session)
     taxa = fetch_taxa([(o.get("taxon") or {}).get("id") for o in observations], session)
     fc = build_feature_collection(observations, taxa)
+    _check_not_suspicious(out_dir / "observations.geojson", len(fc["features"]))
     changed = write_if_changed(out_dir / "observations.geojson", fc)
     if changed or not (out_dir / "meta.json").exists():
         write_if_changed(out_dir / "meta.json", {

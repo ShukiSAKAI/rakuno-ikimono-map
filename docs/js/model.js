@@ -57,6 +57,12 @@ export function optionsFor(features, level, filters) {
     cur.count += 1;
     counts.set(v, cur);
   }
+  // 選択中の値が他の条件で候補から外れても、表示と絞り込みがずれないよう件数 0 で残す
+  const selected = filters[level];
+  if (selected != null && !counts.has(selected)) {
+    const src = features.find((ft) => valueAt(ft.properties, level) === selected);
+    counts.set(selected, { value: selected, label: src ? labelAt(src.properties, level) : selected, count: 0 });
+  }
   return [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "ja"));
 }
 
