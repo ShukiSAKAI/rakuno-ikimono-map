@@ -13,6 +13,12 @@ export const CLASS_COLORS = {
   Reptilia: "#777777",
   Magnoliopsida: "#2f7d4f",
   Liliopsida: "#c9a227",
+  Polypodiopsida: "#7fa650",
+  Pinopsida: "#1f5e3a",
+  Malacostraca: "#d9822b",
+  Pezizomycetes: "#9c6bb0",
+  Clitellata: "#b07a5b",
+  Actinopterygii: "#3b7fc4",
 };
 export const DEFAULT_COLOR = "#888888";
 const CLUSTER_COLOR = "#3a4f63";

@@ -1,10 +1,15 @@
 // 起動と状態管理
 import { applyFilters } from "./model.js";
 import { createMap, setObservations, fitTo } from "./map.js";
+import {
+  renderFilterPanel, renderSpeciesPanel, renderLegend, renderCharts, setupPanelToggles, setupChartsDialog,
+} from "./panels.js";
 
 const EMPTY_FILTERS = { class: null, order: null, family: null, genus: null, species: null, dateFrom: null, dateTo: null };
 
-export const state = { features: [], filters: { ...EMPTY_FILTERS }, meta: null, icons: {}, map: null };
+export const state = { features: [], filters: { ...EMPTY_FILTERS }, meta: null, icons: {}, map: null, visible: [] };
+
+const els = {};
 
 async function loadJson(url, fallback) {
   try {
@@ -22,14 +27,26 @@ async function loadIcons() {
   return Object.fromEntries(Object.entries(manifest).map(([cls, file]) => [cls, `icons/${file}`]));
 }
 
-export function onFiltersChanged(filters) {
+export function onFiltersChanged(filters, { fit = true } = {}) {
   state.filters = filters;
-  const visible = applyFilters(state.features, filters);
-  setObservations(state.map, visible);
-  return visible;
+  state.visible = applyFilters(state.features, filters);
+  setObservations(state.map, state.visible);
+  if (fit) fitTo(state.map, state.visible);
+  renderFilterPanel(els.filter, state, state.visible, (f) => onFiltersChanged(f));
+  renderSpeciesPanel(els.species, state.visible, state.icons, (sci) => onFiltersChanged({ ...state.filters, species: sci }));
+  renderLegend(els.legend, state.visible, state.icons);
+  if (els.charts.open) renderCharts(els.charts, state.visible);
+  return state.visible;
 }
 
 async function main() {
+  els.filter = document.querySelector("#panel-filter .panel-body");
+  els.species = document.querySelector("#panel-species .panel-body");
+  els.legend = document.getElementById("legend");
+  els.charts = document.getElementById("charts");
+  setupPanelToggles();
+  setupChartsDialog(els.charts, document.getElementById("btn-charts"), () => renderCharts(els.charts, state.visible));
+
   const [geo, meta, icons] = await Promise.all([
     loadJson("data/observations.geojson"),
     loadJson("data/meta.json", null),
@@ -39,7 +56,6 @@ async function main() {
   state.meta = meta;
   state.icons = icons;
   state.map = await createMap(document.getElementById("map"), icons);
-  fitTo(state.map, state.features);
   onFiltersChanged(state.filters);
   document.getElementById("loading").hidden = true;
 }
