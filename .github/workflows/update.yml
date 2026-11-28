@@ -22,7 +22,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
-      - run: node --test docs/js/
+      - run: node --test "docs/js/*.test.mjs"
 
   update:
     if: github.event_name != 'push'

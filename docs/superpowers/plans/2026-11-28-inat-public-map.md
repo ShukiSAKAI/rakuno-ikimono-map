@@ -193,7 +193,7 @@ def test_main_does_not_overwrite_on_fetch_error(tmp_path, failing_session_factor
 **Interfaces:**
 - Consumes: `python -m fetch.fetch_inat`、`requirements.txt`
 
-- [ ] **Step 1: `update.yml`** — `on: schedule: cron "0 20 * * *"` と `workflow_dispatch`。`permissions: contents: write`。`concurrency: update-data`。手順: checkout → setup-python 3.11（pip cache）→ `pip install -r requirements.txt` → `python -m fetch.fetch_inat` → `git status --porcelain docs/data` が空なら終了、そうでなければ `github-actions[bot]` として `git commit -m "data: 自動更新 YYYY-MM-DD"` して push。テストジョブ（`pytest` と `node --test docs/js/`）を別ジョブとして push 時にも実行。
+- [ ] **Step 1: `update.yml`** — `on: schedule: cron "0 20 * * *"` と `workflow_dispatch`。`permissions: contents: write`。`concurrency: update-data`。手順: checkout → setup-python 3.11（pip cache）→ `pip install -r requirements.txt` → `python -m fetch.fetch_inat` → `git status --porcelain docs/data` が空なら終了、そうでなければ `github-actions[bot]` として `git commit -m "data: 自動更新 YYYY-MM-DD"` して push。テストジョブ（`pytest` と `node --test "docs/js/*.test.mjs"`）を別ジョブとして push 時にも実行。
 - [ ] **Step 2: README** — 日本語。内容: ページ URL／仕組みの図（iNaturalist → Actions → docs/data → Pages）／手動更新の方法（Actions タブ → update → Run workflow）／**更新が止まった時**（60 日停止時は Actions タブで workflow を選び「Enable workflow」）／GitHub Pages の有効化手順（Settings → Pages → Branch: main, /docs）／後輩に引き継ぐ時（Settings → Collaborators に追加）／データ・写真ライセンス（iNaturalist の各ライセンス、確認時点で CC BY-NC）・アイコン（`docs/icons/CREDITS.md`）・背景地図（地理院タイル）のクレジット／ローカル開発（venv、pytest、`python -m http.server -d docs`）。
 - [ ] **Step 3: LICENSE** — MIT、`Copyright (c) 2026 ShukiSAKAI`。コードにのみ適用される旨を README に。
 - [ ] **Step 4: 検証** — `python -c "import yaml,sys; yaml.safe_load(open('.github/workflows/update.yml'))"`（PyYAML が無ければ venv に一時インストール）でエラーなし。実際の動作確認は Task 8。
@@ -231,9 +231,9 @@ test("popup: ライセンスなし写真は出さない", () => assert.equal(pop
 test("popup: クレジットとぼかし", () => { const m = popupModel({photo_url:"u", photo_license:"cc-by-nc", user_login:"tester", obscured:true}); assert.equal(m.photo.credit, "写真: tester (CC BY-NC)"); assert.equal(m.obscured, true); });
 ```
 
-- [ ] **Step 2: 失敗を確認** — `node --test docs/js/` → FAIL
+- [ ] **Step 2: 失敗を確認** — `node --test "docs/js/*.test.mjs"` → FAIL
 - [ ] **Step 3: 実装**
-- [ ] **Step 4: 通過を確認** — `node --test docs/js/` 全 PASS
+- [ ] **Step 4: 通過を確認** — `node --test "docs/js/*.test.mjs"` 全 PASS
 - [ ] **Step 5: コミット** — `git commit -m "feat: 絞り込み・集計ロジック"`
 
 ---

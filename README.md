@@ -55,7 +55,7 @@ Settings → Collaborators → **Add people** で後輩の GitHub アカウン�
 python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements-dev.txt   # Windows
 .venv/Scripts/python -m pytest -q          # Python のテスト
-node --test docs/js/                        # 画面ロジックのテスト
+node --test "docs/js/*.test.mjs"                        # 画面ロジックのテスト
 .venv/Scripts/python -m fetch.fetch_inat    # データ取得
 .venv/Scripts/python -m http.server 8000 -d docs   # http://localhost:8000/ で確認
 ```

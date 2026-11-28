@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  UNCLASSIFIED, classKey, applyFilters, optionsFor, countByFiscalYear,
+  speciesList, countByClass, popupModel,
+} from "./model.js";
+
+const f = (props) => ({ type: "Feature", geometry: { type: "Point", coordinates: [0, 0] }, properties: props });
+const EMPTY = { class: null, order: null, family: null, genus: null, species: null, dateFrom: null, dateTo: null };
+
+const bird = (extra = {}) => f({ class_scientific: "Aves", class_common: "鳥綱", order_scientific: "Passeriformes", order_common: "スズメ目",
+  family_scientific: "Emberizidae", genus_scientific: "Emberiza", scientific_name: "Emberiza cioides", common_name: "ホオジロ",
+  observed_on: "2026-04-01", fiscal_year: 2026, ...extra });
+const dragonfly = (extra = {}) => f({ class_scientific: "Insecta", class_common: "昆虫綱", order_scientific: "Odonata", order_common: "トンボ目",
+  family_scientific: "Libellulidae", genus_scientific: "Sympetrum", scientific_name: "Sympetrum frequens", common_name: "アキアカネ",
+  observed_on: "2025-09-01", fiscal_year: 2025, ...extra });
+
+test("年度別件数", () => {
+  assert.deepEqual(
+    countByFiscalYear([f({ fiscal_year: 2025 }), f({ fiscal_year: 2026 }), f({ fiscal_year: 2026 }), f({ fiscal_year: null })]),
+    [{ year: 2025, count: 1 }, { year: 2026, count: 2 }],
+  );
+});
+
+test("綱で絞ると目の候補が絞られる", () => {
+  const opts = optionsFor([bird(), dragonfly()], "order", { ...EMPTY, class: "Aves" });
+  assert.deepEqual(opts.map((o) => o.value), ["Passeriformes"]);
+  assert.equal(opts[0].label, "スズメ目");
+  assert.equal(opts[0].count, 1);
+});
+
+test("候補は件数の多い順", () => {
+  const opts = optionsFor([bird(), dragonfly(), dragonfly()], "class", EMPTY);
+  assert.deepEqual(opts.map((o) => o.value), ["Insecta", "Aves"]);
+});
+
+test("綱で絞り込む", () => {
+  assert.equal(applyFilters([bird(), dragonfly()], { ...EMPTY, class: "Aves" }).length, 1);
+});
+
+test("日付範囲は両端含み、observed_on null は除外", () => {
+  const fs = [bird({ observed_on: "2026-04-01" }), bird({ observed_on: "2026-04-30" }), bird({ observed_on: "2026-05-01" }), bird({ observed_on: null })];
+  assert.equal(applyFilters(fs, { ...EMPTY, dateFrom: "2026-04-01", dateTo: "2026-04-30" }).length, 2);
+  assert.equal(applyFilters(fs, EMPTY).length, 4);
+});
+
+test("taxon なしは未分類", () => {
+  assert.equal(classKey({ class_scientific: null }), "未分類");
+  assert.equal(UNCLASSIFIED, "未分類");
+  const opts = optionsFor([f({ class_scientific: null })], "class", EMPTY);
+  assert.deepEqual(opts, [{ value: "未分類", label: "未分類", count: 1 }]);
+  assert.equal(applyFilters([f({ class_scientific: null }), bird()], { ...EMPTY, class: "未分類" }).length, 1);
+});
+
+test("種一覧の検索は和名・学名の部分一致", () => {
+  const fs = [bird(), bird(), dragonfly()];
+  assert.equal(speciesList(fs, "ホオジロ").length, 1);
+  assert.equal(speciesList(fs, "emberiza")[0].count, 2);
+  assert.equal(speciesList(fs, "").length, 2);
+  assert.equal(speciesList(fs, "")[0].scientific_name, "Emberiza cioides");
+});
+
+test("種で絞り込む", () => {
+  assert.equal(applyFilters([bird(), dragonfly()], { ...EMPTY, species: "Sympetrum frequens" }).length, 1);
+});
+
+test("パイチャート用の綱別件数", () => {
+  assert.deepEqual(countByClass([bird(), dragonfly(), dragonfly(), f({ class_scientific: null })]), [
+    { key: "Insecta", label: "昆虫綱", count: 2 },
+    { key: "Aves", label: "鳥綱", count: 1 },
+    { key: "未分類", label: "未分類", count: 1 },
+  ]);
+});
+
+test("popup: ライセンスなし写真は出さない", () => {
+  assert.equal(popupModel({ photo_url: null, photo_license: null, user_login: "a" }).photo, null);
+});
+
+test("popup: クレジットとぼかし", () => {
+  const m = popupModel({ photo_url: "u", photo_license: "cc-by-nc", user_login: "tester", obscured: true,
+    common_name: "ホオジロ", scientific_name: "Emberiza cioides", observed_on: "2026-05-10", observation_url: "L" });
+  assert.equal(m.photo.credit, "写真: tester (CC BY-NC)");
+  assert.equal(m.photo.url, "u");
+  assert.equal(m.obscured, true);
+  assert.equal(m.title, "ホオジロ");
+  assert.equal(m.subtitle, "Emberiza cioides");
+  assert.equal(m.link, "L");
+});
+
+test("popup: cc0 と和名なし", () => {
+  const m = popupModel({ photo_url: "u", photo_license: "cc0", user_login: "x", scientific_name: "Foo bar", common_name: null });
+  assert.equal(m.photo.credit, "写真: x (CC0)");
+  assert.equal(m.title, "Foo bar");
+});
