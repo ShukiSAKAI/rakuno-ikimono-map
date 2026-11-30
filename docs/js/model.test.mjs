@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   UNCLASSIFIED, classKey, applyFilters, optionsFor, countByFiscalYear,
-  speciesList, countByClass, popupModel, countByMonth, summaryStats, toCsv, toggleSpecies, activeFilterCount, thumbUrl,
+  speciesList, countByClass, popupModel, countByMonth, summaryStats, toCsv, toggleSpecies, activeFilterCount, thumbUrl, largeUrl, withinBounds, photoSiblings, encodeHash, decodeHash,
 } from "./model.js";
 
 const f = (props) => ({ type: "Feature", geometry: { type: "Point", coordinates: [0, 0] }, properties: props });
@@ -139,4 +139,40 @@ test("選択中の値は候補から消えても残る（件数 0）", () => {
   assert.ok(ins, "Insecta が候補に残る");
   assert.equal(ins.count, 0);
   assert.equal(ins.label, "昆虫綱");
+});
+
+test("拡大表示用の写真 URL", () => {
+  assert.equal(largeUrl("https://x/photos/1/medium.jpg"), "https://x/photos/1/large.jpg");
+  assert.equal(largeUrl(null), null);
+});
+
+test("範囲内の観測だけ数える", () => {
+  const a = f({ scientific_name: "A" }); a.geometry.coordinates = [141.5, 43.07];
+  const b = f({ scientific_name: "B" }); b.geometry.coordinates = [141.6, 43.2];
+  const inBox = withinBounds([a, b], { west: 141.4, south: 43.0, east: 141.55, north: 43.1 });
+  assert.deepEqual(inBox.map((x) => x.properties.scientific_name), ["A"]);
+});
+
+test("同じ種の写真を前後に送れる", () => {
+  const fs = [bird({ obs_id: 1, photo_url: "p1" }), bird({ obs_id: 2, photo_url: null }), bird({ obs_id: 3, photo_url: "p3" }), dragonfly({ obs_id: 4, photo_url: "p4" })];
+  assert.deepEqual(photoSiblings(fs, fs[0].properties).map((p) => p.obs_id), [1, 3]);
+});
+
+test("表示状態を URL ハッシュにして戻せる", () => {
+  const st = {
+    filters: { ...EMPTY, class: "Aves", species: ["Turdus eunomus", "Emberiza cioides"], dateFrom: "2026-04-01" },
+    view: { zoom: 16.25, lat: 43.0705, lng: 141.508, mode: "dot", basemap: "gsi-photo" },
+  };
+  const hash = encodeHash(st);
+  assert.ok(hash.startsWith("#"));
+  const back = decodeHash(hash);
+  assert.deepEqual(back.filters, st.filters);
+  assert.deepEqual(back.view, st.view);
+});
+
+test("空の状態は空のハッシュ、壊れたハッシュは無視", () => {
+  assert.equal(encodeHash({ filters: EMPTY, view: {} }), "");
+  const back = decodeHash("#map=abc&sp=&zzz=1");
+  assert.deepEqual(back.filters, EMPTY);
+  assert.deepEqual(back.view, {});
 });

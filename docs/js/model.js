@@ -186,3 +186,59 @@ export function toCsv(features) {
 export function thumbUrl(url) {
   return url ? url.replace(/\/(medium|large|original|small)\./, "/square.") : null;
 }
+
+/** 拡大表示用（長辺 1024px） */
+export function largeUrl(url) {
+  return url ? url.replace(/\/(medium|square|original|small)\./, "/large.") : null;
+}
+
+/** bounds: { west, south, east, north } の範囲内にある観測 */
+export function withinBounds(features, { west, south, east, north }) {
+  return features.filter(({ geometry: { coordinates: [x, y] } }) => x >= west && x <= east && y >= south && y <= north);
+}
+
+/** 拡大表示で前後に送る、同じ種の写真付き観測 */
+export function photoSiblings(features, props) {
+  return features.map((ft) => ft.properties).filter((p) => p.photo_url && p.scientific_name === props.scientific_name);
+}
+
+// ---- URL での共有 ---------------------------------------------------------
+// 例: #class=Aves&sp=Turdus+eunomus|Emberiza+cioides&from=2026-04-01&map=16.25/43.0705/141.508&m=dot&bm=osm
+
+const HASH_TAXA = ["class", "order", "family", "genus"];
+const EMPTY_HASH_FILTERS = { class: null, order: null, family: null, genus: null, species: null, dateFrom: null, dateTo: null };
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** st: { filters, view: { zoom, lat, lng, mode, basemap } } */
+export function encodeHash({ filters, view = {} }) {
+  const q = new URLSearchParams();
+  for (const lv of HASH_TAXA) if (filters[lv] != null) q.set(lv, filters[lv]);
+  if (filters.species?.length) q.set("sp", filters.species.join("|"));
+  if (filters.dateFrom) q.set("from", filters.dateFrom);
+  if (filters.dateTo) q.set("to", filters.dateTo);
+  if (view.zoom != null && view.lat != null && view.lng != null) {
+    q.set("map", `${+view.zoom.toFixed(2)}/${+view.lat.toFixed(5)}/${+view.lng.toFixed(5)}`);
+  }
+  if (view.mode) q.set("m", view.mode);
+  if (view.basemap) q.set("bm", view.basemap);
+  // 区切りの / と | は読みやすさのためエスケープしない（そのままでも正しく読み戻せる）
+  const s = q.toString().replace(/%2F/gi, "/").replace(/%7C/gi, "|");
+  return s ? `#${s}` : "";
+}
+
+/** 不正な値は捨てる。返り値の view には URL にあった項目だけが入る */
+export function decodeHash(hash) {
+  const q = new URLSearchParams(String(hash ?? "").replace(/^#/, ""));
+  const filters = { ...EMPTY_HASH_FILTERS };
+  for (const lv of HASH_TAXA) if (q.get(lv)) filters[lv] = q.get(lv);
+  const sp = (q.get("sp") ?? "").split("|").filter(Boolean);
+  if (sp.length) filters.species = sp;
+  if (DATE_RE.test(q.get("from") ?? "")) filters.dateFrom = q.get("from");
+  if (DATE_RE.test(q.get("to") ?? "")) filters.dateTo = q.get("to");
+  const view = {};
+  const [zoom, lat, lng] = (q.get("map") ?? "").split("/").map(Number);
+  if ([zoom, lat, lng].every(Number.isFinite) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) Object.assign(view, { zoom, lat, lng });
+  if (q.get("m")) view.mode = q.get("m");
+  if (q.get("bm")) view.basemap = q.get("bm");
+  return { filters, view };
+}

@@ -68,7 +68,7 @@ function escapeHtml(s) {
 export function popupHtml(props) {
   const m = popupModel(props);
   const photo = m.photo
-    ? `<img src="${escapeHtml(m.photo.url)}" alt="${escapeHtml(m.title)}の写真" loading="lazy"><div class="credit">${escapeHtml(m.photo.credit)}</div>`
+    ? `<button type="button" class="zoom" data-zoom-obs="${escapeHtml(props.obs_id)}" aria-label="写真を拡大"><img src="${escapeHtml(m.photo.url)}" alt="${escapeHtml(m.title)}の写真" loading="lazy"><span class="zoom-hint" aria-hidden="true">クリックで拡大</span></button><div class="credit">${escapeHtml(m.photo.credit)}</div>`
     : "";
   return `<div class="popup">${photo}
     <div class="title">${escapeHtml(m.title)}</div>
@@ -96,9 +96,9 @@ const hasPhotoExpr = ["to-boolean", ["coalesce", ["get", "photo_url"], ""]];
 const unclustered = ["!", ["has", "point_count"]];
 
 /** icons: { [class_scientific]: url } */
-export async function createMap(container, icons = {}, { basemap = DEFAULT_BASEMAP } = {}) {
+export async function createMap(container, icons = {}, { basemap = DEFAULT_BASEMAP, center = [141.51, 43.07], zoom = 14 } = {}) {
   const map = new maplibregl.Map({
-    container, style: styleFor(basemap), center: [141.51, 43.07], zoom: 14, maxZoom: 19,
+    container, style: styleFor(basemap), center, zoom, maxZoom: 19,
     attributionControl: { compact: true },
     // 和名ラベルの日本語は端末のフォントで描く
     localIdeographFontFamily: "'Zen Kaku Gothic New', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', sans-serif",
@@ -249,14 +249,21 @@ function setupPhotoMarkers(map) {
   photo.schedule = schedule;
 }
 
-/** mode: "icon" | "photo" */
+/**
+ * mode: "icon"（分類の形） | "dot"（分類の色の丸） | "photo"（観測写真。写真なしはアイコン）
+ */
 export function setDisplayMode(map, mode) {
   photo.mode = mode;
-  const base = mode === "photo" ? ["!", hasPhotoExpr] : true;
   const hasIcon = map.getFilter("obs-icon")[2];
-  map.setFilter("obs-icon", ["all", unclustered, hasIcon, base]);
-  map.setFilter("obs-dot", ["all", unclustered, ["!", hasIcon], base]);
-  map.setLayoutProperty("obs-label", "text-offset", [0, mode === "photo" ? 2.1 : 1.3]);
+  if (mode === "dot") {
+    map.setFilter("obs-icon", ["all", unclustered, hasIcon, false]);
+    map.setFilter("obs-dot", ["all", unclustered, true, true]);
+  } else {
+    const base = mode === "photo" ? ["!", hasPhotoExpr] : true;
+    map.setFilter("obs-icon", ["all", unclustered, hasIcon, base]);
+    map.setFilter("obs-dot", ["all", unclustered, ["!", hasIcon], base]);
+  }
+  map.setLayoutProperty("obs-label", "text-offset", [0, { photo: 2.1, dot: 0.9, icon: 1.3 }[mode]]);
   refreshPhotoMarkers(map);
 }
 

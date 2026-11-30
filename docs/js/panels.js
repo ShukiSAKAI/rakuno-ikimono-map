@@ -1,7 +1,7 @@
 // パネル: 絞り込み・件数・選択中の条件・種一覧・グラフ/表・凡例・表示切替
 import {
   FILTER_LEVELS, optionsFor, countByFiscalYear, speciesList, countByClass, countByMonth, summaryStats, toCsv, thumbUrl,
-  activeFilterCount, UNCLASSIFIED,
+  activeFilterCount, largeUrl, popupModel, UNCLASSIFIED,
 } from "./model.js";
 import { colorFor, BASEMAPS } from "./map.js";
 
@@ -16,9 +16,13 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+let symbolMode = "icon";
+/** 一覧や凡例の記号を、地図のマーカー表示（アイコン/丸/写真）に合わせる */
+export function setSymbolMode(mode) { symbolMode = mode; }
+
 export function symbolHtml(cls, icons) {
   const key = cls ?? UNCLASSIFIED;
-  if (icons[key]) return `<span class="sym"><img src="${esc(icons[key])}" alt=""></span>`;
+  if (symbolMode === "icon" && icons[key]) return `<span class="sym"><img src="${esc(icons[key])}" alt=""></span>`;
   return `<span class="sym"><span class="dot" style="background:${colorFor(key)}"></span></span>`;
 }
 
@@ -113,29 +117,41 @@ export function renderActiveBar(el, state, onChange) {
 }
 
 /**
- * 種一覧パネル。複数選択できる。検索語は再描画しても保持する。
- * base: 種以外の条件で絞った features（選択していない種も候補に出すため）
+ * 種一覧パネル。複数選択できる。検索語とタブは再描画しても保持する。
+ * opts.base: 種以外の条件で絞った features（選択していない種も候補に出すため）
+ * opts.inView(): base のうち、いま地図に映っている範囲の features
  */
-export function renderSpeciesPanel(el, base, selected, icons, onToggle, onClear) {
+export function renderSpeciesPanel(el, { base, inView, selected, icons, onToggle, onClear }) {
   let input = el.querySelector("input.search");
   if (!input) {
     el.innerHTML = `
       <div class="species-head">
+        <div class="seg scope" role="tablist" aria-label="一覧の範囲">
+          <button type="button" role="tab" data-scope="all" aria-selected="true">絞り込み結果</button>
+          <button type="button" role="tab" data-scope="view" aria-selected="false">地図に映っている種</button>
+        </div>
         <input class="search" type="search" placeholder="和名・学名で検索" aria-label="種を検索">
-        <div class="species-meta"><span class="count"></span><button type="button" class="link clear-species" hidden>選択を解除</button></div>
+        <div class="species-meta"><span class="count" aria-live="polite"></span><button type="button" class="link clear-species" hidden>選択を解除</button></div>
       </div>
       <ul class="species-list" role="listbox" aria-multiselectable="true" aria-label="種一覧（クリックで複数選択）"></ul>
       <div class="more"></div>`;
+    el._scope = "all";
     input = el.querySelector("input.search");
     input.addEventListener("input", () => el._draw());
     el.querySelector(".clear-species").addEventListener("click", () => el._onClear());
+    el.querySelectorAll("[data-scope]").forEach((b) => b.addEventListener("click", () => {
+      el._scope = b.dataset.scope;
+      el.querySelectorAll("[data-scope]").forEach((t) => t.setAttribute("aria-selected", String(t === b)));
+      el._draw();
+    }));
   }
   el._onClear = onClear;
   const ul = el.querySelector("ul");
   const more = el.querySelector(".more");
   const sel = new Set(selected ?? []);
   el._draw = () => {
-    const all = speciesList(base, input.value);
+    const view = el._scope === "view";
+    const all = speciesList(view ? inView() : base, input.value);
     // 選択中の種を先頭に
     const list = [...all.filter((s) => sel.has(s.scientific_name)), ...all.filter((s) => !sel.has(s.scientific_name))];
     ul.innerHTML = list.slice(0, SPECIES_LIMIT).map((s) => {
@@ -147,11 +163,13 @@ export function renderSpeciesPanel(el, base, selected, icons, onToggle, onClear)
         <span class="cnt">${s.count}</span>
       </li>`;
     }).join("");
-    el.querySelector(".count").textContent = sel.size ? `${sel.size} 種を選択中` : `${all.length} 種（クリックで選択）`;
+    const label = view ? `地図の範囲に ${all.length} 種` : `${all.length} 種`;
+    el.querySelector(".count").textContent = sel.size ? `${label}／${sel.size} 種を選択中` : `${label}（クリックで選択）`;
     el.querySelector(".clear-species").hidden = sel.size === 0;
-    more.textContent = list.length > SPECIES_LIMIT ? `ほか ${list.length - SPECIES_LIMIT} 種（検索で絞り込めます）` : "";
+    more.textContent = list.length > SPECIES_LIMIT ? `ほか ${list.length - SPECIES_LIMIT} 種（検索で絞り込めます）`
+      : view && !list.length ? "地図の範囲に記録がありません。地図を動かすか縮小してください。" : "";
     ul.querySelectorAll("li").forEach((li) => {
-      const pick = () => onToggle(li.dataset.sci);
+      const pick = () => onToggle(li.dataset.sci, { fromView: view });
       li.addEventListener("click", pick);
       li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
     });
@@ -159,32 +177,86 @@ export function renderSpeciesPanel(el, base, selected, icons, onToggle, onClear)
   el._draw();
 }
 
-/** 凡例: 表示中の綱だけ */
-export function renderLegend(el, visible, icons) {
-  const rows = countByClass(visible);
-  el.innerHTML = rows.map((r) => `<div>${symbolHtml(r.key, icons)}<span>${esc(r.label)}</span></div>`).join("");
-  el.hidden = rows.length === 0;
+/** 地図を動かしたとき「地図に映っている種」タブだけ描き直す */
+export function refreshSpeciesInView(el) {
+  if (el._scope === "view") el._draw?.();
 }
 
-/** 背景地図と表示モード（アイコン/写真）の切替 */
-export function renderViewControl(el, { basemap, mode }, onBasemap, onMode) {
+/** 凡例: 表示中の綱だけ。行をクリックするとその綱で絞り込み（もう一度で解除） */
+export function renderLegend(el, visible, icons, activeClass, onPick) {
+  const rows = countByClass(visible);
+  el.innerHTML = rows.length
+    ? `<ul class="legend-list">${rows.map((r) => `<li><button type="button" data-class="${esc(r.key)}" aria-pressed="${activeClass === r.key}">
+        ${symbolHtml(r.key, icons)}<span class="lg-label">${esc(r.label)}</span><span class="lg-count">${r.count.toLocaleString()}</span></button></li>`).join("")}</ul>
+       <p class="hint">クリックでその綱だけ表示（もう一度で解除）</p>`
+    : `<p class="hint">表示中の記録はありません</p>`;
+  el.querySelectorAll("[data-class]").forEach((b) => b.addEventListener("click", () => onPick(b.dataset.class)));
+}
+
+const MODES = [
+  { id: "icon", label: "アイコン" },
+  { id: "dot", label: "丸" },
+  { id: "photo", label: "写真" },
+];
+
+/** 背景地図・マーカーの表示・パネル配置 */
+export function renderViewControl(el, { basemap, mode }, { onBasemap, onMode, onResetLayout }) {
   el.innerHTML = `
-    <div class="vc-group" role="radiogroup" aria-label="マーカーの表示">
-      <span class="vc-title">マーカー</span>
-      <div class="seg">
-        <button type="button" role="radio" data-mode="icon" aria-checked="${mode === "icon"}">アイコン</button>
-        <button type="button" role="radio" data-mode="photo" aria-checked="${mode === "photo"}">写真</button>
+    <div class="vc-group">
+      <span class="vc-title" id="vc-mode">マーカー</span>
+      <div class="seg seg-3" role="radiogroup" aria-labelledby="vc-mode">${MODES.map((m) => `
+        <button type="button" role="radio" data-mode="${m.id}" aria-checked="${mode === m.id}">
+          <span class="mode-ico mode-${m.id}" aria-hidden="true"></span>${m.label}</button>`).join("")}
       </div>
     </div>
-    <div class="vc-group" role="radiogroup" aria-label="背景地図">
-      <span class="vc-title">背景地図</span>
-      <div class="bm-list">${BASEMAPS.map((b) => `
+    <div class="vc-group">
+      <span class="vc-title" id="vc-bm">背景地図</span>
+      <div class="bm-list" role="radiogroup" aria-labelledby="vc-bm">${BASEMAPS.map((b) => `
         <button type="button" role="radio" data-bm="${b.id}" aria-checked="${b.id === basemap}">
           <span class="bm-thumb bm-${b.id}" aria-hidden="true"></span>${esc(b.label)}</button>`).join("")}
       </div>
+    </div>
+    <div class="vc-group vc-foot">
+      <button type="button" class="link reset-layout">パネルの位置と開閉を元に戻す</button>
     </div>`;
   el.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => onMode(b.dataset.mode)));
   el.querySelectorAll("[data-bm]").forEach((b) => b.addEventListener("click", () => onBasemap(b.dataset.bm)));
+  el.querySelector(".reset-layout").addEventListener("click", onResetLayout);
+}
+
+// ---- 写真の拡大表示 --------------------------------------------------------
+
+/** list: 前後に送る観測 props の配列、index: 最初に出す位置 */
+export function openLightbox(dlg, list, index) {
+  let i = Math.max(0, index);
+  const img = dlg.querySelector("img");
+  const cap = dlg.querySelector("figcaption");
+  const prev = dlg.querySelector(".lb-prev");
+  const next = dlg.querySelector(".lb-next");
+  const show = () => {
+    const p = list[i];
+    const m = popupModel(p);
+    img.classList.add("loading");
+    img.onload = () => img.classList.remove("loading");
+    img.src = largeUrl(p.photo_url);
+    img.alt = `${m.title}の写真`;
+    cap.innerHTML = `
+      <div class="lb-title">${esc(m.title)}${m.subtitle ? ` <span class="sci">${esc(m.subtitle)}</span>` : ""}</div>
+      <div class="lb-meta">観測日 ${esc(m.date)}${m.photo ? `／${esc(m.photo.credit)}` : ""}${m.link ? `／<a href="${esc(m.link)}" target="_blank" rel="noopener">iNaturalist で見る</a>` : ""}</div>
+      ${list.length > 1 ? `<div class="lb-count">同じ種の写真 ${i + 1} / ${list.length}（← → キーで切り替え）</div>` : ""}`;
+    prev.hidden = next.hidden = list.length < 2;
+  };
+  const step = (d) => { i = (i + d + list.length) % list.length; show(); };
+  prev.onclick = () => step(-1);
+  next.onclick = () => step(1);
+  dlg.onkeydown = (e) => {
+    if (e.key === "ArrowLeft") step(-1);
+    if (e.key === "ArrowRight") step(1);
+  };
+  dlg.querySelector(".lb-close").onclick = () => dlg.close();
+  dlg.onclick = (e) => { if (e.target === dlg || e.target.classList.contains("lb-stage")) dlg.close(); };
+  show();
+  if (!dlg.open) dlg.showModal();
 }
 
 // ---- グラフ / 表 ----------------------------------------------------------
@@ -265,7 +337,7 @@ function renderTable(pane, visible) {
     return `<th aria-sort="${aria}"><button type="button" data-sort="${c.key}">${c.label}<span class="arrow" aria-hidden="true">${on ? (table.sort.dir > 0 ? "▲" : "▼") : ""}</span></button></th>`;
   }).join("");
   const body = rows.slice(0, TABLE_LIMIT).map(({ properties: p }) => `<tr>
-      <td class="c-photo">${p.photo_url ? `<img src="${esc(thumbUrl(p.photo_url))}" alt="" loading="lazy">` : ""}</td>
+      <td class="c-photo">${p.photo_url ? `<button type="button" class="zoom" data-zoom-obs="${esc(p.obs_id)}" aria-label="${esc(p.common_name || p.scientific_name || "")}の写真を拡大"><img src="${esc(thumbUrl(p.photo_url))}" alt="" loading="lazy"></button>` : ""}</td>
       <td>${esc(p.common_name ?? "")}</td><td class="sci">${esc(p.scientific_name ?? "")}</td>
       <td>${esc(p.class_common ?? p.class_scientific ?? UNCLASSIFIED)}</td><td>${esc(p.family_common ?? p.family_scientific ?? "")}</td>
       <td class="num">${esc(p.observed_on ?? "")}</td>
@@ -341,24 +413,6 @@ export function renderCharts(dialogEl, visible, icons, actions) {
   }
   pane._visible = visible;
   renderTable(pane, visible);
-}
-
-/** パネル開閉。スマホ幅では同時に 1 つだけ開く */
-export function setupPanelToggles() {
-  const panels = [...document.querySelectorAll(".panel")];
-  const mobile = window.matchMedia("(max-width: 640px)");
-  const set = (panel, open) => {
-    panel.classList.toggle("collapsed", !open);
-    panel.querySelector(".panel-toggle").setAttribute("aria-expanded", String(open));
-  };
-  if (mobile.matches) panels.forEach((p) => set(p, false));
-  panels.forEach((panel) => {
-    panel.querySelector(".panel-toggle").addEventListener("click", () => {
-      const open = panel.classList.contains("collapsed");
-      if (open && mobile.matches) panels.forEach((p) => p !== panel && set(p, false));
-      set(panel, open);
-    });
-  });
 }
 
 export function setupChartsDialog(dialogEl, openBtn, onOpen) {
