@@ -221,6 +221,7 @@ export function encodeHash({ filters, view = {} }) {
   }
   if (view.mode) q.set("m", view.mode);
   if (view.basemap) q.set("bm", view.basemap);
+  if (view.page && view.page !== "map") q.set("v", view.page);
   // 区切りの / と | は読みやすさのためエスケープしない（そのままでも正しく読み戻せる）
   const s = q.toString().replace(/%2F/gi, "/").replace(/%7C/gi, "|");
   return s ? `#${s}` : "";
@@ -240,5 +241,66 @@ export function decodeHash(hash) {
   if ([zoom, lat, lng].every(Number.isFinite) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) Object.assign(view, { zoom, lat, lng });
   if (q.get("m")) view.mode = q.get("m");
   if (q.get("bm")) view.basemap = q.get("bm");
+  if (q.get("v")) view.page = q.get("v");
   return { filters, view };
+}
+
+// ---- ギャラリー / 図鑑 ------------------------------------------------------
+
+const byDate = (a, b) => (a.observed_on ?? "").localeCompare(b.observed_on ?? "");
+
+/** 写真付きの観測（props）。sort: "new" | "old" | "month"（month は新しい順で返し、groupByMonth でまとめる） */
+export function galleryItems(features, sort = "new") {
+  const items = features.map((ft) => ft.properties).filter((p) => p.photo_url);
+  items.sort(byDate);
+  return sort === "old" ? items : items.reverse();
+}
+
+/** 観測月ごとにまとめる。年度に合わせて 4 月始まり、日付なしは最後 */
+export function groupByMonth(items) {
+  const order = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3, null];
+  const groups = new Map(order.map((m) => [m, []]));
+  for (const p of items) {
+    const m = p.observed_on ? Number(p.observed_on.slice(5, 7)) : null;
+    groups.get(groups.has(m) ? m : null).push(p);
+  }
+  return order.filter((m) => groups.get(m).length).map((m) => ({ month: m, items: groups.get(m) }));
+}
+
+/**
+ * 種ごとのカード。sort: "class"（綱の観測数順→種の観測数順） | "count" | "kana"
+ * months[0..11] は 1〜12 月の観測数、photos は新しい順
+ */
+export function speciesCards(features, sort = "class") {
+  const map = new Map();
+  const classCount = new Map();
+  for (const { properties: p } of features) {
+    if (!p.scientific_name) continue;
+    const cls = classKey(p);
+    classCount.set(cls, (classCount.get(cls) ?? 0) + 1);
+    let c = map.get(p.scientific_name);
+    if (!c) {
+      c = {
+        scientific_name: p.scientific_name, common_name: p.common_name ?? null, class_scientific: cls,
+        class_common: p.class_common ?? p.class_scientific ?? UNCLASSIFIED, count: 0, first: null,
+        months: Array(12).fill(0), photos: [],
+      };
+      map.set(p.scientific_name, c);
+    }
+    c.count += 1;
+    if (p.observed_on) {
+      if (!c.first || p.observed_on < c.first) c.first = p.observed_on;
+      const m = Number(p.observed_on.slice(5, 7));
+      if (m >= 1 && m <= 12) c.months[m - 1] += 1;
+    }
+    if (p.photo_url) c.photos.push(p);
+  }
+  const cards = [...map.values()];
+  for (const c of cards) c.photos.sort(byDate).reverse();
+  const name = (c) => c.common_name || c.scientific_name;
+  const byCount = (a, b) => b.count - a.count || name(a).localeCompare(name(b), "ja");
+  if (sort === "kana") return cards.sort((a, b) => name(a).localeCompare(name(b), "ja"));
+  if (sort === "count") return cards.sort(byCount);
+  return cards.sort((a, b) => (classCount.get(b.class_scientific) - classCount.get(a.class_scientific))
+    || a.class_scientific.localeCompare(b.class_scientific) || byCount(a, b));
 }

@@ -41,6 +41,17 @@
     <div class="panel-body"></div>
   </section>
 
+  <nav id="page-switch" class="page-switch" aria-label="表示の切り替え">
+    <button type="button" data-page="map" aria-selected="true">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>地図</button>
+    <button type="button" data-page="gallery" aria-selected="false">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>写真</button>
+    <button type="button" data-page="zukan" aria-selected="false">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4V4Zm0 12a4 4 0 0 1 4-4h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>図鑑</button>
+  </nav>
+
+  <main id="gallery" class="gallery" aria-label="写真ギャラリー" hidden></main>
+
   <div id="active-bar" class="active-bar" aria-label="選択中の条件" aria-live="polite" hidden></div>
 
   <div class="map-tools">

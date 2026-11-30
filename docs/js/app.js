@@ -1,6 +1,7 @@
 // 起動と状態管理
 import { applyFilters, toggleSpecies, withinBounds, photoSiblings, encodeHash, decodeHash } from "./model.js";
-import { createMap, setObservations, fitTo, setBasemap, setDisplayMode, BASEMAPS, DEFAULT_BASEMAP } from "./map.js";
+import { createMap, setObservations, fitTo, setBasemap, setDisplayMode, showObservation, BASEMAPS, DEFAULT_BASEMAP } from "./map.js";
+import { renderGallery } from "./gallery.js";
 import {
   renderFilterPanel, renderSpeciesPanel, refreshSpeciesInView, renderLegend, renderCharts, renderActiveBar, renderViewControl,
   setupChartsDialog, setSymbolMode, openLightbox,
@@ -9,6 +10,7 @@ import { setupPanels } from "./layout.js";
 
 const EMPTY_FILTERS = { class: null, order: null, family: null, genus: null, species: null, dateFrom: null, dateTo: null };
 const MODES = ["icon", "dot", "photo"];
+const PAGES = ["map", "gallery", "zukan"];
 
 const saved = {
   get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
@@ -26,6 +28,8 @@ export const state = {
     basemap: pick([fromUrl.view.basemap, saved.get("basemap")], validBasemap, DEFAULT_BASEMAP),
     // 初期表示は分類の色の丸（キャンパス全体を見たときに一番すっきり見えるため）
     mode: pick([fromUrl.view.mode, saved.get("markerMode")], (m) => MODES.includes(m), "dot"),
+    // 地図 / 写真ギャラリー / 図鑑
+    page: pick([fromUrl.view.page], (p) => PAGES.includes(p), "map"),
   },
 };
 
@@ -35,7 +39,7 @@ function syncUrl() {
   const c = state.map.getCenter();
   const hash = encodeHash({
     filters: state.filters,
-    view: { zoom: state.map.getZoom(), lat: c.lat, lng: c.lng, mode: state.view.mode, basemap: state.view.basemap },
+    view: { zoom: state.map.getZoom(), lat: c.lat, lng: c.lng, mode: state.view.mode, basemap: state.view.basemap, page: state.view.page },
   });
   history.replaceState(null, "", `${location.pathname}${location.search}${hash}`);
 }
@@ -121,6 +125,7 @@ export function onFiltersChanged(filters, { fit = true, animate = true } = {}) {
   });
   renderLegend(els.legend, state.visible, state.icons, filters.class, pickClass);
   if (els.charts.open) renderCharts(els.charts, state.visible, state.icons, chartActions);
+  if (state.view.page !== "map") drawGallery();
   syncUrl(); // 地図が動くときは moveend でもう一度反映される
   return state.visible;
 }
@@ -158,6 +163,45 @@ function setupViewToggle() {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
 }
 
+/** 拡大表示から地図へ: その観測の場所へ移動してポップアップを開く */
+function locate(props) {
+  const ft = state.features.find((f) => f.properties.obs_id === props.obs_id);
+  if (!ft) return;
+  setPage("map");
+  showObservation(state.map, ft);
+}
+
+function openPhotos(list, index, label) {
+  openLightbox(document.getElementById("lightbox"), list, index, { label, onLocate: locate });
+}
+
+const galleryActions = {
+  onOpen: openPhotos,
+  onShowOnMap: (sci) => {
+    setPage("map");
+    onFiltersChanged({ ...state.filters, species: [sci] });
+  },
+  onPickClass: (cls) => pickClass(cls),
+};
+
+function drawGallery() {
+  renderGallery(els.gallery, state.view.page, state.visible, state.icons, { ...galleryActions, activeClass: state.filters.class });
+}
+
+/** 地図 / 写真 / 図鑑 の切り替え */
+function setPage(page) {
+  const changed = state.view.page !== page;
+  state.view.page = page;
+  document.body.dataset.page = page;
+  els.gallery.hidden = page === "map";
+  document.querySelectorAll("#page-switch [data-page]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.page === page)));
+  if (page !== "map") {
+    drawGallery();
+    if (changed) els.gallery.scrollTop = 0;
+  }
+  syncUrl();
+}
+
 /** ポップアップ・表の写真をクリックしたら拡大表示（同じ種の写真を前後に送れる） */
 function setupLightbox() {
   const dlg = document.getElementById("lightbox");
@@ -169,7 +213,7 @@ function setupLightbox() {
     if (!ft) return;
     const list = photoSiblings(state.visible.length ? state.visible : state.features, ft.properties);
     const all = list.some((p) => p.obs_id === id) ? list : [ft.properties];
-    openLightbox(dlg, all, all.findIndex((p) => p.obs_id === id));
+    openLightbox(dlg, all, all.findIndex((p) => p.obs_id === id), { onLocate: locate });
   });
 }
 
@@ -180,6 +224,8 @@ async function main() {
   els.charts = document.getElementById("charts");
   els.active = document.getElementById("active-bar");
   els.view = document.getElementById("view-control");
+  els.gallery = document.getElementById("gallery");
+  document.querySelectorAll("#page-switch [data-page]").forEach((b) => b.addEventListener("click", () => setPage(b.dataset.page)));
   // 初期配置: 絞り込みと種一覧は開く（狭い画面では種一覧は閉じる）、凡例はたたんでおく
   layout = setupPanels({
     "panel-filter": { open: true },
@@ -209,12 +255,14 @@ async function main() {
   drawViewControl();
   // 共有リンクで地図の位置が指定されていれば、その位置のまま開く
   onFiltersChanged(state.filters, { fit: !urlMap, animate: false });
+  setPage(state.view.page);
   state.map.on("moveend", () => { refreshSpeciesInView(els.species); syncUrl(); });
   // URL を手で書き換えたり、別の共有リンクを貼ったとき
   window.addEventListener("hashchange", () => {
     const next = decodeHash(location.hash);
     if (next.view.zoom != null) state.map.jumpTo({ center: [next.view.lng, next.view.lat], zoom: next.view.zoom });
     onFiltersChanged(next.filters, { fit: next.view.zoom == null });
+    setPage(PAGES.includes(next.view.page) ? next.view.page : "map");
   });
   document.getElementById("loading").hidden = true;
 }

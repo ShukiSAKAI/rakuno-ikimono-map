@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   UNCLASSIFIED, classKey, applyFilters, optionsFor, countByFiscalYear,
-  speciesList, countByClass, popupModel, countByMonth, summaryStats, toCsv, toggleSpecies, activeFilterCount, thumbUrl, largeUrl, withinBounds, photoSiblings, encodeHash, decodeHash,
+  speciesList, countByClass, popupModel, countByMonth, summaryStats, toCsv, toggleSpecies, activeFilterCount, thumbUrl, largeUrl, withinBounds, photoSiblings, encodeHash, decodeHash, galleryItems, groupByMonth, speciesCards,
 } from "./model.js";
 
 const f = (props) => ({ type: "Feature", geometry: { type: "Point", coordinates: [0, 0] }, properties: props });
@@ -175,4 +175,48 @@ test("空の状態は空のハッシュ、壊れたハッシュは無視", () =>
   const back = decodeHash("#map=abc&sp=&zzz=1");
   assert.deepEqual(back.filters, EMPTY);
   assert.deepEqual(back.view, {});
+});
+
+test("ギャラリー: 写真付きだけを新しい順・古い順に", () => {
+  const fs = [bird({ obs_id: 1, photo_url: "a", observed_on: "2026-05-01" }), bird({ obs_id: 2, photo_url: null }),
+    dragonfly({ obs_id: 3, photo_url: "c", observed_on: "2025-09-01" })];
+  assert.deepEqual(galleryItems(fs, "new").map((p) => p.obs_id), [1, 3]);
+  assert.deepEqual(galleryItems(fs, "old").map((p) => p.obs_id), [3, 1]);
+});
+
+test("ギャラリー: 月ごとに 4 月始まりでまとめる", () => {
+  const items = [{ observed_on: "2026-01-10" }, { observed_on: "2026-04-02" }, { observed_on: "2025-04-20" }, { observed_on: null }];
+  const g = groupByMonth(items);
+  assert.deepEqual(g.map((x) => x.month), [4, 1, null]);
+  assert.equal(g[0].items.length, 2);
+});
+
+test("図鑑: 種ごとのカード", () => {
+  const fs = [
+    bird({ obs_id: 1, photo_url: "a", observed_on: "2026-05-01" }),
+    bird({ obs_id: 2, photo_url: "b", observed_on: "2024-06-03" }),
+    bird({ obs_id: 3, photo_url: null, observed_on: "2025-05-09" }),
+    dragonfly({ obs_id: 4, photo_url: null }),
+  ];
+  const cards = speciesCards(fs, "count");
+  assert.equal(cards.length, 2);
+  const c = cards[0];
+  assert.equal(c.scientific_name, "Emberiza cioides");
+  assert.equal(c.count, 3);
+  assert.equal(c.first, "2024-06-03");
+  assert.deepEqual(c.photos.map((p) => p.obs_id), [1, 2]);
+  assert.equal(c.months[4], 2);
+  assert.equal(c.months[5], 1);
+  assert.equal(cards[1].photos.length, 0);
+});
+
+test("図鑑: 五十音順と分類順", () => {
+  const fs = [bird(), dragonfly(), dragonfly()];
+  assert.deepEqual(speciesCards(fs, "kana").map((c) => c.common_name), ["アキアカネ", "ホオジロ"]);
+  assert.deepEqual(speciesCards(fs, "class").map((c) => c.class_scientific), ["Insecta", "Aves"]);
+});
+
+test("URL にギャラリーの画面を入れる", () => {
+  const back = decodeHash(encodeHash({ filters: EMPTY, view: { page: "zukan" } }));
+  assert.equal(back.view.page, "zukan");
 });

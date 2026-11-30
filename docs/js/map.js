@@ -83,6 +83,14 @@ function openPopup(map, coords, props, offset = 12) {
   new maplibregl.Popup({ maxWidth: "260px", offset }).setLngLat(coords).setHTML(popupHtml(props)).addTo(map);
 }
 
+/** ギャラリーなどから 1 件の観測へ移動して、ポップアップを開く */
+export function showObservation(map, feature) {
+  const coords = feature.geometry.coordinates;
+  // 地点を画面中央より下に置き、上に開くポップアップが画面に収まるようにする
+  map.flyTo({ center: coords, zoom: Math.max(map.getZoom(), 18), duration: 900, offset: [0, Math.min(180, map.getContainer().clientHeight / 4)] });
+  map.once("moveend", () => openPopup(map, coords, feature.properties));
+}
+
 async function loadIcon(map, name, url) {
   const img = new Image();
   img.crossOrigin = "anonymous";

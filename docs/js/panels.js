@@ -226,8 +226,11 @@ export function renderViewControl(el, { basemap, mode }, { onBasemap, onMode, on
 
 // ---- 写真の拡大表示 --------------------------------------------------------
 
-/** list: 前後に送る観測 props の配列、index: 最初に出す位置 */
-export function openLightbox(dlg, list, index) {
+/**
+ * list: 前後に送る観測 props の配列、index: 最初に出す位置
+ * opts.label: 枚数表示の見出し、opts.onLocate(props): 「地図でこの場所を見る」を押したとき
+ */
+export function openLightbox(dlg, list, index, { label = "同じ種の写真", onLocate } = {}) {
   let i = Math.max(0, index);
   const img = dlg.querySelector("img");
   const cap = dlg.querySelector("figcaption");
@@ -243,7 +246,9 @@ export function openLightbox(dlg, list, index) {
     cap.innerHTML = `
       <div class="lb-title">${esc(m.title)}${m.subtitle ? ` <span class="sci">${esc(m.subtitle)}</span>` : ""}</div>
       <div class="lb-meta">観測日 ${esc(m.date)}${m.photo ? `／${esc(m.photo.credit)}` : ""}${m.link ? `／<a href="${esc(m.link)}" target="_blank" rel="noopener">iNaturalist で見る</a>` : ""}</div>
-      ${list.length > 1 ? `<div class="lb-count">同じ種の写真 ${i + 1} / ${list.length}（← → キーで切り替え）</div>` : ""}`;
+      ${list.length > 1 ? `<div class="lb-count">${esc(label)} ${i + 1} / ${list.length}（← → キーで切り替え）</div>` : ""}
+      ${onLocate ? `<button type="button" class="lb-locate">地図でこの場所を見る</button>` : ""}`;
+    cap.querySelector(".lb-locate")?.addEventListener("click", () => { dlg.close(); onLocate(p); });
     prev.hidden = next.hidden = list.length < 2;
   };
   const step = (d) => { i = (i + d + list.length) % list.length; show(); };
