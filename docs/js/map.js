@@ -98,7 +98,7 @@ const unclustered = ["!", ["has", "point_count"]];
 /** icons: { [class_scientific]: url } */
 export async function createMap(container, icons = {}, { basemap = DEFAULT_BASEMAP, center = [141.51, 43.07], zoom = 14 } = {}) {
   const map = new maplibregl.Map({
-    container, style: styleFor(basemap), center, zoom, maxZoom: 19,
+    container, style: styleFor(basemap), center, zoom, maxZoom: 21, // 背景タイルは最大ズームより先は拡大表示（少しぼやける）
     attributionControl: { compact: true },
     // 和名ラベルの日本語は端末のフォントで描く
     localIdeographFontFamily: "'Zen Kaku Gothic New', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', sans-serif",
@@ -123,6 +123,8 @@ export async function createMap(container, icons = {}, { basemap = DEFAULT_BASEM
     cluster: true,
     clusterMaxZoom: CLUSTER_MAX_ZOOM,
     clusterRadius: 36,
+    // 既定の 18 だと、それ以上拡大しても近い点が離れて見えないため
+    maxzoom: 21,
   });
   map.addLayer({
     id: "clusters", type: "circle", source: "obs", filter: ["has", "point_count"],
@@ -152,7 +154,7 @@ export async function createMap(container, icons = {}, { basemap = DEFAULT_BASEM
       "icon-allow-overlap": true,
       // アイコンが和名ラベルの配置を邪魔しないように
       "icon-ignore-placement": true,
-      "icon-size": ["interpolate", ["linear"], ["zoom"], 13, 0.6, 15, 0.8, 17, 1, 19, 1.15],
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 13, 0.6, 15, 0.8, 17, 1, 19, 1.15, 21, 1.35],
     },
   });
   map.addLayer({
@@ -160,7 +162,7 @@ export async function createMap(container, icons = {}, { basemap = DEFAULT_BASEM
     layout: {
       "text-field": ["coalesce", ["get", "common_name"], ["get", "scientific_name"], ""],
       "text-font": ["Open Sans Semibold"],
-      "text-size": ["interpolate", ["linear"], ["zoom"], LABEL_MIN_ZOOM, 11, 19, 13],
+      "text-size": ["interpolate", ["linear"], ["zoom"], LABEL_MIN_ZOOM, 11, 19, 13, 21, 15],
       "text-anchor": "top",
       "text-offset": [0, 1.3],
       "text-max-width": 8,
