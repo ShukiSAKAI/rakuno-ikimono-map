@@ -16,6 +16,7 @@ iNaturalist ──(毎日 JST 5:00 に GitHub Actions が取得)──▶ docs/d
 - 公開ページ: `docs/`（HTML と JavaScript だけ。ビルド不要）
 - 自動更新の設定: `.github/workflows/update.yml`
 - データに変化がない日は何もコミットしません。
+- 使っている技術（MapLibre GL JS など）やファイルごとの役割は [ARCHITECTURE.md](ARCHITECTURE.md) にまとめています。
 
 ## ふだんの運用
 
