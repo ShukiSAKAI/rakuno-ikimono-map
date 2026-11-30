@@ -30,7 +30,25 @@ function labelAt(props, level) {
 }
 
 function matchesTaxa(props, filters, levels) {
-  return levels.every((lv) => filters[lv] == null || valueAt(props, lv) === filters[lv]);
+  return levels.every((lv) => {
+    const want = filters[lv];
+    if (want == null) return true;
+    // 種は複数選択（配列）。空配列は「指定なし」
+    if (Array.isArray(want)) return want.length === 0 || want.includes(valueAt(props, lv));
+    return valueAt(props, lv) === want;
+  });
+}
+
+/** 種の選択を切り替える。選択が空になったら null */
+export function toggleSpecies(selected, sci) {
+  const cur = selected ?? [];
+  const next = cur.includes(sci) ? cur.filter((s) => s !== sci) : [...cur, sci];
+  return next.length ? next : null;
+}
+
+/** 有効な絞り込みの数（種は選択数で数える） */
+export function activeFilterCount(filters) {
+  return Object.values(filters).reduce((n, v) => n + (Array.isArray(v) ? v.length : v != null && v !== "" ? 1 : 0), 0);
 }
 
 function matchesDate(props, filters) {
@@ -59,7 +77,7 @@ export function optionsFor(features, level, filters) {
   }
   // 選択中の値が他の条件で候補から外れても、表示と絞り込みがずれないよう件数 0 で残す
   const selected = filters[level];
-  if (selected != null && !counts.has(selected)) {
+  if (selected != null && !Array.isArray(selected) && !counts.has(selected)) {
     const src = features.find((ft) => valueAt(ft.properties, level) === selected);
     counts.set(selected, { value: selected, label: src ? labelAt(src.properties, level) : selected, count: 0 });
   }
@@ -122,4 +140,49 @@ export function popupModel(props) {
     obscured: Boolean(props.obscured),
     link: props.observation_url ?? null,
   };
+}
+
+/** 観測月（1〜12）ごとの件数。季節性を見るため年はまとめる */
+export function countByMonth(features) {
+  const counts = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, count: 0 }));
+  for (const ft of features) {
+    const d = ft.properties.observed_on;
+    const m = d ? Number(d.slice(5, 7)) : NaN;
+    if (m >= 1 && m <= 12) counts[m - 1].count += 1;
+  }
+  return counts;
+}
+
+export function summaryStats(features) {
+  const species = new Set();
+  const observers = new Set();
+  for (const { properties: p } of features) {
+    if (p.scientific_name) species.add(p.scientific_name);
+    if (p.user_login) observers.add(p.user_login);
+  }
+  return { observations: features.length, species: species.size, observers: observers.size };
+}
+
+const CSV_COLUMNS = [
+  ["和名", "common_name"], ["学名", "scientific_name"], ["綱", "class_common"], ["目", "order_common"],
+  ["科", "family_common"], ["観測日", "observed_on"], ["観測者", "user_login"], ["緯度", null], ["経度", null], ["URL", "observation_url"],
+];
+
+/** Excel で文字化けしないよう BOM 付き CSV */
+export function toCsv(features) {
+  const cell = (v) => {
+    const s = String(v ?? "");
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const rows = features.map((ft) => {
+    const p = ft.properties;
+    const [lon, lat] = ft.geometry?.coordinates ?? [];
+    return CSV_COLUMNS.map(([label, key]) => cell(key ? p[key] : label === "緯度" ? lat : lon)).join(",");
+  });
+  return "﻿" + [CSV_COLUMNS.map(([l]) => l).join(","), ...rows].join("\n") + "\n";
+}
+
+/** iNaturalist の写真 URL を小さいサムネイル（75px 正方形）に */
+export function thumbUrl(url) {
+  return url ? url.replace(/\/(medium|large|original|small)\./, "/square.") : null;
 }

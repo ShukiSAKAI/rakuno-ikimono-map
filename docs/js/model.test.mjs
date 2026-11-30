@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   UNCLASSIFIED, classKey, applyFilters, optionsFor, countByFiscalYear,
-  speciesList, countByClass, popupModel,
+  speciesList, countByClass, popupModel, countByMonth, summaryStats, toCsv, toggleSpecies, activeFilterCount, thumbUrl,
 } from "./model.js";
 
 const f = (props) => ({ type: "Feature", geometry: { type: "Point", coordinates: [0, 0] }, properties: props });
@@ -60,8 +60,47 @@ test("種一覧の検索は和名・学名の部分一致", () => {
   assert.equal(speciesList(fs, "")[0].scientific_name, "Emberiza cioides");
 });
 
-test("種で絞り込む", () => {
-  assert.equal(applyFilters([bird(), dragonfly()], { ...EMPTY, species: "Sympetrum frequens" }).length, 1);
+test("種で絞り込む（複数選択）", () => {
+  assert.equal(applyFilters([bird(), dragonfly()], { ...EMPTY, species: ["Sympetrum frequens"] }).length, 1);
+  assert.equal(applyFilters([bird(), dragonfly()], { ...EMPTY, species: ["Sympetrum frequens", "Emberiza cioides"] }).length, 2);
+  assert.equal(applyFilters([bird(), dragonfly()], { ...EMPTY, species: [] }).length, 2);
+});
+
+test("種の選択を切り替える", () => {
+  assert.deepEqual(toggleSpecies(null, "A"), ["A"]);
+  assert.deepEqual(toggleSpecies(["A"], "B"), ["A", "B"]);
+  assert.deepEqual(toggleSpecies(["A", "B"], "A"), ["B"]);
+  assert.equal(toggleSpecies(["A"], "A"), null);
+});
+
+test("有効な絞り込みの数", () => {
+  assert.equal(activeFilterCount(EMPTY), 0);
+  assert.equal(activeFilterCount({ ...EMPTY, class: "Aves", species: ["A", "B"], dateFrom: "2026-01-01" }), 4);
+});
+
+test("月別件数は 1〜12 月すべて返す", () => {
+  const m = countByMonth([bird({ observed_on: "2026-04-01" }), bird({ observed_on: "2025-04-20" }), dragonfly(), f({ observed_on: null })]);
+  assert.equal(m.length, 12);
+  assert.equal(m[3].count, 2);
+  assert.equal(m[8].count, 1);
+  assert.equal(m[0].count, 0);
+});
+
+test("概要の数値", () => {
+  const s = summaryStats([bird({ user_login: "a" }), bird({ user_login: "b" }), dragonfly({ user_login: "a" })]);
+  assert.deepEqual(s, { observations: 3, species: 2, observers: 2 });
+});
+
+test("CSV はダブルクォートをエスケープし BOM を付ける", () => {
+  const csv = toCsv([bird({ common_name: 'ホオ"ジロ' })]);
+  assert.ok(csv.startsWith("﻿和名,"));
+  assert.ok(csv.includes('"ホオ""ジロ"'));
+  assert.equal(csv.trim().split("\n").length, 2);
+});
+
+test("サムネイル URL", () => {
+  assert.equal(thumbUrl("https://x/photos/1/medium.jpg"), "https://x/photos/1/square.jpg");
+  assert.equal(thumbUrl(null), null);
 });
 
 test("パイチャート用の綱別件数", () => {

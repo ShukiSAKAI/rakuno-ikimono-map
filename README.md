@@ -45,7 +45,7 @@ Settings → Collaborators → **Add people** で後輩の GitHub アカウン�
 - **プログラムのコード:** MIT License（[LICENSE](LICENSE)）。コードにのみ適用されます。
 - **観測データ・写真:** iNaturalist の各観測者に権利があり、それぞれのライセンス（このプロジェクトでは主に CC BY-NC）に従います。ページでは写真ごとに撮影者の iNaturalist ユーザー名とライセンスを表示しています。ライセンスが付いていない写真は表示しません。
 - **アイコン:** [PhyloPic](https://www.phylopic.org/) の各作者による。一覧は [docs/icons/CREDITS.md](docs/icons/CREDITS.md)。
-- **背景地図:** [地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（淡色地図）
+- **背景地図:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（ODbL）／[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（淡色地図・標準地図・全国最新写真）
 
 公開データには観測者の本名は含めず、iNaturalist のユーザー名のみを使っています。
 
